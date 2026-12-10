@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ru" class="ss-on">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spotify Smooth — стенд прототипа анимаций</title>
+<style>
+/* ============================================================
+   Spotify Smooth — веб-стенд прототипа (Этап 2 ТЗ).
+   Токены и кривые ПОЛНОСТЬЮ совпадают с theme/user.css продукта:
+   калибровка здесь переносится в продукт один к одному.
+   ============================================================ */
+:root {
+  --ss-speed: 1;
+  --ss-dur-instant: calc(80ms  * var(--ss-speed));
+  --ss-dur-fast:    calc(150ms * var(--ss-speed));
+  --ss-dur-base:    calc(240ms * var(--ss-speed));
+  --ss-dur-slow:    calc(380ms * var(--ss-speed));
+  --ss-dur-page:    calc(300ms * var(--ss-speed));
+  --ss-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ss-ease-enter:    cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ss-ease-exit:     cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ss-ease-spring:   cubic-bezier(0.34, 1.3, 0.64, 1);
+
+  /* Палитра мокапа — тёмная тема Spotify (демо, не продукт) */
+  --bg: #121212;
+  --bg-elev: #181818;
+  --bg-card: #1f1f1f;
+  --bg-hover: #2a2a2a;
+  --fg: #ffffff;
+  --fg-sub: #b3b3b3;
+  --green: #1db954;
+  --green-bright: #1ed760;
+}
+
+html.ss-rm { --ss-speed: 0.001; }
+@media (prefers-reduced-motion: reduce) { :root { --ss-speed: 0.001; } }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  font-size: clamp(14px, 2.6vw, 16px);
+  line-height: 1.5;
+  padding-bottom: 140px; /* место под нижний плеер */
+}
+
+.wrap { max-width: 1080px; width: 100%; margin: 0 auto; padding: clamp(16px, 4vw, 32px); }
+
+header h1 { font-size: clamp(1.6rem, 6vw, 2.6rem); letter-spacing: -0.02em; }
+header p { color: var(--fg-sub); margin-top: 6px; max-width: 62ch; }
+.badge {
+  display: inline-block; margin-top: 10px; padding: 6px 12px;
+  background: rgba(29, 185, 84, 0.12); color: var(--green-bright);
+  border: 1px solid rgba(29, 185, 84, 0.4); border-radius: 999px;
+  font-size: clamp(11px, 2.4vw, 13px);
+}
+
+section { margin-top: clamp(28px, 6vw, 48px); }
+h2 { font-size: clamp(1.15rem, 4vw, 1.5rem); margin-bottom: 4px; }
+.desc { color: var(--fg-sub); margin-bottom: 16px; max-width: 70ch; }
+
+.panel {
+  background: var(--bg-elev); border-radius: 14px;
+  padding: clamp(14px, 3vw, 22px);
+}
+.row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+
+/* --- Элементы управления --- */
+.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+.switch input { display: none; }
+.knob {
+  width: 42px; height: 24px; border-radius: 999px; background: #535353;
+  position: relative; transition: background-color var(--ss-dur-fast) var(--ss-ease-standard);
+  flex: none;
+}
+.knob::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+  border-radius: 50%; background: #fff;
+  transition: transform var(--ss-dur-fast) var(--ss-ease-standard);
+}
+.switch input:checked + .knob { background: var(--green); }
+.switch input:checked + .knob::after { transform: translateX(18px); }
+
+select, .btn {
+  background: var(--bg-hover); color: var(--fg); border: none; border-radius: 8px;
+  padding: 9px 14px; font-size: 14px; cursor: pointer;
+  transition: background-color var(--ss-dur-fast) var(--ss-ease-standard),
+              transform var(--ss-dur-fast) var(--ss-ease-spring);
+}
+.btn:active { transform: scale(0.94); }
+.btn.primary { background: var(--green); color: #000; font-weight: 600; }
+.btn.primary:hover { background: var(--green-bright); }
+select:hover, .btn:hover { background: #3a3a3a; }
+.btn.primary:hover { background: var(--green-bright); }
+
+/* --- Токены и кривые --- */
+.tokens { margin-top: 14px; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.token { background: var(--bg-card); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.token b { display: block; color: var(--green-bright); font-variant-numeric: tabular-nums; }
+.curves { margin-top: 14px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.curve { background: var(--bg-card); border-radius: 10px; padding: 10px 12px; }
+.curve span { font-size: 12px; color: var(--fg-sub); display: block; margin-top: 4px; }
+.curve svg { display: block; width: 100%; height: 56px; }
+.curve path { stroke: var(--green); stroke-width: 2.5; fill: none; stroke-linecap: round; }
+.curve .grid { stroke: #333; stroke-width: 1; }
+
+/* --- Демо навигации --- */
+.navtabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.pagebox {
+  background: linear-gradient(180deg, #1f1f1f 0%, #181818 100%);
+  border-radius: 14px; min-height: 190px; padding: clamp(14px, 3vw, 20px);
+  overflow: hidden; position: relative;
+}
+.pagecontent h3 { margin-bottom: 8px; font-size: 1.05rem; }
+.pagecontent p { color: var(--fg-sub); font-size: 14px; }
+html.ss-on .pagebox.entering .pagecontent { animation: ss-page-in var(--ss-dur-page) var(--ss-ease-enter) both; }
+html.ss-on .pagebox.leaving .pagecontent { opacity: 0; transform: translate3d(0, -6px, 0);
+  transition: opacity var(--ss-dur-instant) var(--ss-ease-exit), transform var(--ss-dur-instant) var(--ss-ease-exit); }
+
+@keyframes ss-page-in { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes ss-fade-up { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes ss-pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+@keyframes ss-tooltip-in { from { opacity: 0; transform: translate3d(0, 4px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+@keyframes ss-modal-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes ss-track-enter { from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.985); } to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); } }
+@keyframes ss-pulse { 0% { transform: scale(1); } 40% { transform: scale(0.9); } 100% { transform: scale(1); } }
+
+/* --- Демо карточек --- */
+.cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); margin-top: 14px; }
+.card {
+  background: var(--bg-card); border-radius: 12px; padding: 12px;
+  transition: transform var(--ss-dur-base) var(--ss-ease-standard);
+}
+.card:hover { transform: translateY(-2px); }
+.cover {
+  border-radius: 8px; aspect-ratio: 1; position: relative; overflow: hidden;
+  margin-bottom: 10px;
+}
+.cover .art { position: absolute; inset: 0; transition: transform var(--ss-dur-slow) var(--ss-ease-standard); }
+.card:hover .art { transform: scale(1.03); }
+.cardtitle { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cardsub { font-size: 12px; color: var(--fg-sub); }
+.playbtn {
+  position: absolute; right: 8px; bottom: 8px; width: 40px; height: 40px;
+  border-radius: 50%; border: none; background: var(--green); color: #000;
+  font-size: 16px; cursor: pointer; display: grid; place-items: center;
+  opacity: 0; transform: translateY(8px);
+  transition: opacity var(--ss-dur-fast) var(--ss-ease-standard),
+              transform var(--ss-dur-fast) var(--ss-ease-spring),
+              background-color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+.card:hover .playbtn { opacity: 1; transform: translateY(0); }
+.playbtn:active { transform: scale(0.9) !important; }
+html.ss-on .card.cascade { animation: ss-fade-up var(--ss-dur-slow) var(--ss-ease-enter) both;
+  animation-delay: calc(var(--ss-i, 0) * 35ms * var(--ss-speed)); }
+
+/* --- Демо плеера --- */
+.player {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: #000; border-top: 1px solid #232323;
+}
+.playerin {
+  max-width: 1080px; margin: 0 auto; padding: 10px clamp(12px, 3vw, 24px);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px; align-items: center;
+}
+.npw { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.npwcover { width: 52px; height: 52px; border-radius: 6px; flex: none; position: relative; overflow: hidden; }
+.npwcover .art { position: absolute; inset: 0; }
+.npwinfo { min-width: 0; }
+html.ss-on .npwinfo.swapping { animation: ss-track-enter var(--ss-dur-base) var(--ss-ease-enter) both; }
+html.ss-on .npwcover.swapping .art { animation: ss-track-enter var(--ss-dur-base) var(--ss-ease-enter) both; }
+.npwtitle { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.npwartist { font-size: 12px; color: var(--fg-sub); }
+.heart { border: none; background: none; color: var(--green); font-size: 18px; cursor: pointer; padding: 6px;
+  transition: transform var(--ss-dur-fast) var(--ss-ease-spring), color var(--ss-dur-fast) var(--ss-ease-standard); }
+.heart:active { transform: scale(0.88); }
+
+.controls { display: flex; align-items: center; gap: 14px; }
+.ctrl { border: none; background: none; color: var(--fg-sub); font-size: 17px; cursor: pointer;
+  transition: color var(--ss-dur-fast) var(--ss-ease-standard), transform var(--ss-dur-fast) var(--ss-ease-spring); }
+.ctrl:hover { color: var(--fg); }
+.ctrl:active { transform: scale(0.92); }
+.playpause {
+  width: 36px; height: 36px; border-radius: 50%; border: none; background: var(--fg); color: #000;
+  display: grid; place-items: center; cursor: pointer;
+  transition: transform var(--ss-dur-fast) var(--ss-ease-spring), background-color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+.playpause:hover { transform: scale(1.06); }
+.playpause:active { transform: scale(0.92); }
+html.ss-on .playpause.pulsing { animation: ss-pulse var(--ss-dur-fast) var(--ss-ease-spring); }
+.playpause svg { width: 14px; height: 14px; }
+.playpause .ico-pause { display: block; }
+.playpause .ico-play { display: none; }
+.playpause.paused .ico-pause { display: none; }
+.playpause.paused .ico-play { display: block; }
+
+.progresswrap { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--fg-sub); }
+.progress { flex: 1; height: 4px; border-radius: 2px; background: #4d4d4d; overflow: hidden; }
+.progressfill { height: 100%; width: 0%; background: var(--fg-sub); border-radius: 2px; }
+.volwrap { display: flex; align-items: center; gap: 8px; color: var(--fg-sub); font-size: 16px; }
+.vol { width: clamp(60px, 12vw, 110px); height: 4px; background: #4d4d4d; border-radius: 2px; overflow: hidden; }
+.volfill { height: 100%; width: 70%; background: var(--fg-sub); transition: width var(--ss-dur-fast) var(--ss-ease-standard); }
+
+/* --- Демо меню/диалогов --- */
+.demorow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.ctxmenu {
+  position: fixed; z-index: 60; min-width: 200px; background: #282828; border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.6); padding: 4px; display: none;
+}
+.ctxmenu.open { display: block; }
+html.ss-on .ctxmenu.open { animation: ss-pop-in var(--ss-dur-fast) var(--ss-ease-enter) both; }
+.ctxmenu button { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--fg);
+  padding: 9px 12px; border-radius: 5px; font-size: 14px; cursor: pointer;
+  transition: background-color var(--ss-dur-instant) var(--ss-ease-standard); }
+.ctxmenu button:hover { background: #3e3e3e; }
+
+.tip { position: relative; display: inline-block; }
+.tip .bubble {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  background: #282828; color: var(--fg); font-size: 12px; padding: 6px 10px; border-radius: 6px;
+  white-space: nowrap; opacity: 0; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.5);
+}
+.tip:hover .bubble { opacity: 1; }
+html.ss-on .tip:hover .bubble { animation: ss-tooltip-in var(--ss-dur-fast) var(--ss-ease-enter) both; }
+
+.overlay { position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,.65); display: none; place-items: center; padding: 16px; }
+.overlay.open { display: grid; }
+.modal { background: #282828; border-radius: 14px; padding: clamp(16px, 4vw, 26px); max-width: 420px; width: 100%;
+  box-shadow: 0 16px 48px rgba(0,0,0,.7); }
+html.ss-on .overlay.open .modal { animation: ss-modal-in var(--ss-dur-base) var(--ss-ease-enter) both; }
+.modal h3 { margin-bottom: 8px; }
+.modal p { color: var(--fg-sub); font-size: 14px; margin-bottom: 14px; }
+
+/* --- Демо библиотеки --- */
+.libtools { display: flex; gap: 8px; margin-bottom: 12px; }
+.lib { display: grid; gap: 10px; grid-template-columns: 1fr; }
+.lib.grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.libitem { background: var(--bg-card); border-radius: 10px; padding: 12px;
+  display: flex; gap: 12px; align-items: center;
+  transition: background-color var(--ss-dur-fast) var(--ss-ease-standard), transform var(--ss-dur-base) var(--ss-ease-standard); }
+.libitem:hover { background: var(--bg-hover); }
+.libitem .mini { width: 40px; height: 40px; border-radius: 6px; flex: none; }
+.libitem .nm { font-size: 14px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libitem .cnt { font-size: 12px; color: var(--fg-sub); }
+html.ss-on .libitem.cascade { animation: ss-fade-up var(--ss-dur-base) var(--ss-ease-enter) both;
+  animation-delay: calc(var(--ss-i, 0) * 30ms * var(--ss-speed)); }
+.lib.grid .libitem { flex-direction: column; text-align: center; }
+.lib.grid .libitem .mini { width: 100%; aspect-ratio: 1; height: auto; }
+
+/* --- FPS --- */
+.fps {
+  position: fixed; top: 10px; right: 10px; z-index: 80; background: rgba(0,0,0,.7);
+  border: 1px solid #333; border-radius: 8px; padding: 6px 10px; font-size: 12px;
+  color: var(--fg-sub); font-variant-numeric: tabular-nums;
+}
+.fps b { color: var(--green-bright); }
+
+.note {
+  margin-top: clamp(28px, 6vw, 48px); background: rgba(255, 193, 7, 0.08);
+  border: 1px solid rgba(255, 193, 7, 0.35); border-radius: 12px; padding: 14px 16px;
+  font-size: 13px; color: #e8dcb0;
+}
+footer { margin-top: 24px; color: var(--fg-sub); font-size: 12px; }
+
+@media (max-width: 640px) {
+  header h1 { padding-right: 64px; }
+  .playerin { grid-template-columns: 1fr; }
+  .npw { order: 1; }
+  .controls { order: 2; justify-content: center; }
+  .progresswrap { order: 3; }
+  .volwrap { display: none; }
+  body { padding-bottom: 190px; }
+}
+</style>
+</head>
+<body>
+<div class="fps" id="fps">FPS: <b id="fpsval">—</b></div>
+
+<header class="wrap">
+  <h1>Spotify Smooth — стенд прототипа анимаций</h1>
+  <p>Интерактивная отработка единой системы анимаций (Этап 2 ТЗ): одинаковые
+     длительности и кривые для всех элементов, как в продукте
+     (theme/user.css). Калибруйте токены здесь — значения переносятся
+     в продукт один к одному.</p>
+  <span class="badge">Этап 2 ТЗ · прототип для калибровки, не конечный продукт</span>
+</header>
+
+<main class="wrap">
+
+  <!-- 0. Панель управления -->
+  <section>
+    <h2>0. Панель системы</h2>
+    <p class="desc">Единые токены управляют каждым демо ниже — так же, как
+       в установленном продукте управляют всем интерфейсом Spotify.</p>
+    <div class="panel">
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="swMaster" checked><span class="knob"></span>Анимации (мастер)</label>
+        <label class="switch"><input type="checkbox" id="swReduced"><span class="knob"></span>Reduced Motion</label>
+        <label>Скорость:
+          <select id="selSpeed">
+            <option value="0.75">Быстрее (0.75x)</option>
+            <option value="1" selected>Обычная (1x)</option>
+            <option value="1.25">Медленнее (1.25x)</option>
+          </select>
+        </label>
+        <button class="btn" id="btnResetStagger">Воспроизвести каскад карточек</button>
+      </div>
+      <div class="tokens" id="tokens"></div>
+      <div class="curves" id="curves"></div>
+    </div>
+  </section>
+
+  <!-- 1. Навигация -->
+  <section>
+    <h2>1. Навигация (ТЗ 2.1)</h2>
+    <p class="desc">Смена «страниц»: старый контент мягко уходит, новый входит
+       по кривой ss-ease-enter. В продукте вход запускается событием
+       Platform.History.</p>
+    <div class="navtabs">
+      <button class="btn primary" data-page="0">Главная</button>
+      <button class="btn" data-page="1">Альбом</button>
+      <button class="btn" data-page="2">Плейлист</button>
+    </div>
+    <div class="pagebox" id="pagebox"><div class="pagecontent" id="pagecontent"></div></div>
+  </section>
+
+  <!-- 2. Карточки -->
+  <section>
+    <h2>2. Карточки и обложки (ТЗ 2.2)</h2>
+    <p class="desc">Подъём карточки, зум обложки, плавное появление кнопки
+       воспроизведения. Каскад — по индексу --ss-i, ограничен ~210 мс.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <!-- 3. Плеер -->
+  <section>
+    <h2>3. Нижний плеер (ТЗ 2.3)</h2>
+    <p class="desc">Плеер закреплён внизу окна. Переключайте треки и
+       play/pause: смена информации и обложки идёт по ss-track-enter,
+       кнопка получает импульс ss-pulse. Прогресс и громкость — штатное
+       поведение (в продукте они сознательно не анимируются поверх).</p>
+    <div class="panel">Совет: нажмите «Следующий трек» в плеере ниже, затем
+       уменьшите скорость на панели 0 — разница состояний станет наглядной.</div>
+  </section>
+
+  <!-- 4. Меню и всплывашки -->
+  <section>
+    <h2>4. Меню, подсказки, диалоги (ТЗ 2.5)</h2>
+    <p class="desc">Контекстное меню открывается мягким появлением с точкой
+       трансформации по стороне открытия. Закрытие — мгновенное, как в
+       продукте (ограничение клиента, см. docs/06). Подсказка — hover.</p>
+    <div class="demorow">
+      <button class="btn" id="btnMenu">Открыть контекстное меню</button>
+      <span class="tip"><button class="btn">Наведите — подсказка</button>
+        <span class="bubble">Токен: ss-dur-fast + ss-ease-enter</span></span>
+      <button class="btn" id="btnDialog">Открыть диалог</button>
+    </div>
+  </section>
+
+  <!-- 5. Библиотека -->
+  <section>
+    <h2>5. Библиотека (ТЗ 2.6)</h2>
+    <p class="desc">Переключение вида список/сетка с каскадным появлением
+       элементов; строки плавно меняют фон при наведении.</p>
+    <div class="libtools">
+      <button class="btn primary" id="btnList">Список</button>
+      <button class="btn" id="btnGrid">Сетка</button>
+    </div>
+    <div class="lib" id="lib"></div>
+  </section>
+
+  <div class="note">
+    <b>Честное примечание.</b> Это стенд для калибровки токенов, а не продукт.
+    В реальном клиенте: закрытие меню/диалогов — мгновенное (ограничение
+    React-клиента), двухфазные переходы страниц и кроссфейд обложки заменены
+    вход-анимациями (см. docs/06_известные_ограничения.md). Живые тесты
+    выполняются на Windows-стенде по docs/05.
+  </div>
+
+  <footer>Spotify Smooth 0.1.0 · прототип · токены идентичны theme/user.css ·
+    Spotify и логотип — товарные знаки Spotify AB; стенд не связан со Spotify AB.</footer>
+</main>
+
+<!-- Нижний плеер (демо) -->
+<div class="player">
+  <div class="playerin">
+    <div class="npw">
+      <div class="npwcover" id="npwcover"><div class="art" id="npwart"></div></div>
+      <div class="npwinfo" id="npwinfo">
+        <div class="npwtitle" id="npwtitle">Не выбрано</div>
+        <div class="npwartist" id="npwartist">—</div>
+      </div>
+      <button class="heart" id="btnHeart" title="В избранное">♥</button>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="btnPrev" title="Предыдущий">⏮</button>
+      <button class="playpause paused" id="btnPlay" title="Воспроизведение/пауза">
+        <svg class="ico-pause" viewBox="0 0 14 14"><rect x="1" y="1" width="4" height="12" rx="1" fill="currentColor"/><rect x="9" y="1" width="4" height="12" rx="1" fill="currentColor"/></svg>
+        <svg class="ico-play" viewBox="0 0 14 14"><path d="M2 1 L13 7 L2 13 Z" fill="currentColor"/></svg>
+      </button>
+      <button class="ctrl" id="btnNext" title="Следующий">⏭</button>
+    </div>
+    <div class="progresswrap">
+      <span id="tcur">0:00</span>
+      <div class="progress"><div class="progressfill" id="pf"></div></div>
+      <span id="tdur">0:00</span>
+    </div>
+    <div class="volwrap">
+      <span>🔊</span>
+      <div class="vol" id="vol"><div class="volfill" id="volfill"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Контекстное меню -->
+<div class="ctxmenu" id="ctxmenu">
+  <button>Добавить в плейлист</button>
+  <button>Радио по треку</button>
+  <button>Перейти к исполнителю</button>
+  <button>Копировать ссылку</button>
+</div>
+
+<!-- Диалог -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3>Добавить в плейлист</h3>
+    <p>Демонстрация диалогового окна: вход по ss-modal-in (ss-dur-base,
+       ss-ease-enter). Закрытие — мгновенное, как в продукте.</p>
+    <div class="row"><button class="btn primary" id="btnCloseDialog">Готово</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   Стенд Spotify Smooth. Логика повторяет Extensions/spotifySmooth.js:
+   события → классы/переменные → CSS-токены. Ни одного анимационного
+   значения в JS — только чтение токенов из CSS.
+   ============================================================ */
+var root = document.documentElement;
+var TRACKS = [
+  { t: 'Northern Lights', a: 'Smooth Collective', g: 'linear-gradient(135deg,#1db954,#0e5e2b)' },
+  { t: 'Midnight Drive',  a: 'Velvet Echo',       g: 'linear-gradient(135deg,#4f6ad8,#1b2a6b)' },
+  { t: 'Golden Hour',     a: 'Anna Rivera',       g: 'linear-gradient(135deg,#e0a13a,#8a5a12)' },
+  { t: 'Slow Motion',     a: 'The Patience',      g: 'linear-gradient(135deg,#b34fd1,#5c1f70)' },
+  { t: 'Clear Skies',     a: 'Morning Tape',      g: 'linear-gradient(135deg,#39b8c9,#155a66)' }
+];
+var LIB = ['Чилловые вечера', 'Фокус', 'Утренний кофе', 'Дорога домой', 'Ночная смена', 'Летний плейлист', 'Тренировка', 'Классика джаза'];
+
+function cssNum(name) {
+  var v = getComputedStyle(root).getPropertyValue(name).trim();
+  var m = v.match(/([\d.]+)ms/);
+  return m ? parseFloat(m[1]) : 240;
+}
+
+/* --- Панель системы --- */
+function applySpeed() {
+  var s = document.getElementById('selSpeed').value;
+  root.style.setProperty('--ss-speed', s);
+  renderTokens(); renderCurves();
+}
+document.getElementById('swMaster').addEventListener('change', function (e) {
+  root.classList.toggle('ss-on', e.target.checked);
+});
+document.getElementById('swReduced').addEventListener('change', function (e) {
+  root.classList.toggle('ss-rm', e.target.checked);
+  renderTokens();
+});
+document.getElementById('selSpeed').addEventListener('change', applySpeed);
+
+function renderTokens() {
+  var names = [['--ss-dur-instant','мгновенно'],['--ss-dur-fast','быстро'],['--ss-dur-base','базово'],['--ss-dur-page','страница'],['--ss-dur-slow','медленно']];
+  var html = names.map(function (p) {
+    return '<div class="token"><b>' + cssNum(p[0]) + ' мс</b>' + p[1] + ' · ' + p[0].replace('--ss-','') + '</div>';
+  }).join('');
+  document.getElementById('tokens').innerHTML = html;
+}
+function bezierPath(x1, y1, x2, y2) {
+  var P0 = { x: 0, y: 50 }, P3 = { x: 100, y: 0 };
+  var P1 = { x: x1 * 100, y: 50 - y1 * 50 }, P2 = { x: x2 * 100, y: 50 - y2 * 50 };
+  return 'M' + P0.x + ' ' + P0.y + ' C' + P1.x + ' ' + P1.y + ' ' + P2.x + ' ' + P2.y + ' ' + P3.x + ' ' + P3.y;
+}
+function renderCurves() {
+  var cs = [
+    ['standard', 0.2, 0, 0, 1], ['enter', 0.05, 0.7, 0.1, 1],
+    ['exit', 0.3, 0, 0.8, 0.15], ['spring', 0.34, 1.3, 0.64, 1]
+  ];
+  document.getElementById('curves').innerHTML = cs.map(function (c) {
+    return '<div class="curve"><svg viewBox="0 0 100 50" preserveAspectRatio="none">' +
+      '<line class="grid" x1="0" y1="50" x2="100" y2="50"/><line class="grid" x1="0" y1="0" x2="0" y2="50"/>' +
+      '<path d="' + bezierPath(c[1], c[2], c[3], c[4]) + '"/></svg><span>--ss-ease-' + c[0] + '</span></div>';
+  }).join('');
+}
+
+/* --- Демо 1: навигация --- */
+var PAGES = [
+  ['Главная', 'Полки «Сделано для вас», «Новинки» и карточки входят каскадом при каждом переходе.'],
+  ['Альбом «Northern Lights»', 'Шапка альбома, кнопка воспроизведения и список треков — плавные появления и смены состояний.'],
+  ['Плейлист «Чилловые вечера»', 'Строки треков с плавной сменой фона при наведении и выборе.']
+];
+var pagebox = document.getElementById('pagebox');
+var pagecontent = document.getElementById('pagecontent');
+var curPage = 0, navBusy = false;
+function renderPage(i) { pagecontent.innerHTML = '<h3>' + PAGES[i][0] + '</h3><p>' + PAGES[i][1] + '</p>'; }
+function goPage(i) {
+  if (i === curPage || navBusy) return;
+  navBusy = true;
+  if (!root.classList.contains('ss-on')) {
+    curPage = i; renderPage(i); navBusy = false; markTabs(i); return;
+  }
+  pagebox.classList.add('leaving');
+  var out = cssNum('--ss-dur-instant');
+  setTimeout(function () {
+    curPage = i; renderPage(i); markTabs(i);
+    pagebox.classList.remove('leaving');
+    pagebox.classList.add('entering');
+    setTimeout(function () { pagebox.classList.remove('entering'); navBusy = false; }, cssNum('--ss-dur-page') + 50);
+  }, out + 20);
+}
+function markTabs(i) {
+  document.querySelectorAll('.navtabs .btn').forEach(function (b, idx) {
+    b.classList.toggle('primary', idx === i);
+  });
+}
+document.querySelectorAll('.navtabs .btn').forEach(function (b) {
+  b.addEventListener('click', function () { goPage(parseInt(b.dataset.page, 10)); });
+});
+
+/* --- Демо 2: карточки --- */
+var cards = document.getElementById('cards');
+function renderCards() {
+  cards.innerHTML = TRACKS.concat(TRACKS).map(function (t, i) {
+    var g = TRACKS[i % TRACKS.length].g;
+    return '<div class="card cascade" style="--ss-i:' + Math.min(i, 6) + '">' +
+      '<div class="cover"><div class="art" style="background:' + g + '"></div>' +
+      '<button class="playbtn" title="Воспроизвести">▶</button></div>' +
+      '<div class="cardtitle">' + t.t + '</div><div class="cardsub">' + t.a + '</div></div>';
+  }).join('');
+}
+document.getElementById('btnResetStagger').addEventListener('click', function () {
+  if (!root.classList.contains('ss-on')) return;
+  renderCards();
+});
+
+/* --- Демо 5: библиотека --- */
+var lib = document.getElementById('lib');
+function renderLib(grid) {
+  lib.classList.toggle('grid', !!grid);
+  lib.innerHTML = LIB.map(function (n, i) {
+    var g = TRACKS[i % TRACKS.length].g;
+    return '<div class="libitem cascade" style="--ss-i:' + Math.min(i, 6) + '">' +
+      '<div class="mini" style="background:' + g + '"></div>' +
+      '<div><div class="nm">' + n + '</div><div class="cnt">' + (7 + i * 3) + ' плейлистов</div></div></div>';
+  }).join('');
+}
+document.getElementById('btnList').addEventListener('click', function () { renderLib(false); });
+document.getElementById('btnGrid').addEventListener('click', function () { renderLib(true); });
+
+/* --- Демо 4: меню и диалог --- */
+var ctxmenu = document.getElementById('ctxmenu');
+function openMenu(anchor) {
+  var r = anchor.getBoundingClientRect();
+  ctxmenu.classList.add('open');
+  var mw = ctxmenu.offsetWidth, mh = ctxmenu.offsetHeight;
+  var left = Math.min(r.left, window.innerWidth - mw - 8);
+  var top = (r.bottom + mh < window.innerHeight) ? r.bottom + 6 : Math.max(8, r.top - mh - 6);
+  ctxmenu.style.left = left + 'px';
+  ctxmenu.style.top = top + 'px';
+}
+function closeMenu() { ctxmenu.classList.remove('open'); }
+document.getElementById('btnMenu').addEventListener('click', function (e) {
+  e.stopPropagation();
+  if (ctxmenu.classList.contains('open')) closeMenu(); else openMenu(e.target);
+});
+document.addEventListener('click', function (e) {
+  if (!ctxmenu.contains(e.target)) closeMenu();
+});
+ctxmenu.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', closeMenu); });
+
+var overlay = document.getElementById('overlay');
+document.getElementById('btnDialog').addEventListener('click', function () { overlay.classList.add('open'); });
+document.getElementById('btnCloseDialog').addEventListener('click', function () { overlay.classList.remove('open'); });
+overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.classList.remove('open'); });
+
+/* --- Демо 3: плеер --- */
+var idx = -1, playing = false, pos = 0, dur = 0, vol = 0.7;
+var npwinfo = document.getElementById('npwinfo');
+var npwcover = document.getElementById('npwcover');
+var npwart = document.getElementById('npwart');
+var npwtitle = document.getElementById('npwtitle');
+var npwartist = document.getElementById('npwartist');
+var btnPlay = document.getElementById('btnPlay');
+var pf = document.getElementById('pf');
+var volfill = document.getElementById('volfill');
+
+function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+function showTrack(i) {
+  idx = i;
+  var t = TRACKS[i];
+  npwtitle.textContent = t.t;
+  npwartist.textContent = t.a;
+  npwart.style.background = t.g;
+  dur = 180 + i * 21;
+  pos = 0;
+  document.getElementById('tdur').textContent = fmt(dur);
+  replay(npwinfo, 'swapping');
+  replay(npwcover, 'swapping');
+}
+function stepTrack(d) { showTrack((idx + d + TRACKS.length) % TRACKS.length); }
+document.getElementById('btnNext').addEventListener('click', function () { stepTrack(1); });
+document.getElementById('btnPrev').addEventListener('click', function () { stepTrack(-1); });
+btnPlay.addEventListener('click', function () {
+  if (idx < 0) { showTrack(0); playing = true; btnPlay.classList.remove('paused'); replay(btnPlay, 'pulsing'); return; }
+  playing = !playing;
+  btnPlay.classList.toggle('paused', !playing);
+  replay(btnPlay, 'pulsing');
+});
+document.getElementById('btnHeart').addEventListener('click', function (e) {
+  e.currentTarget.style.color = e.currentTarget.style.color === 'rgb(255, 255, 255)' ? '' : '#fff';
+});
+document.getElementById('vol').addEventListener('click', function (e) {
+  var r = e.currentTarget.getBoundingClientRect();
+  vol = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  volfill.style.width = (vol * 100) + '%';
+});
+volfill.style.width = (vol * 100) + '%';
+
+/* --- FPS + прогресс (один rAF, останавливается в скрытой вкладке) --- */
+var fpsval = document.getElementById('fpsval');
+var frames = 0, lastT = performance.now(), lastPaint = performance.now();
+function loop(now) {
+  frames++;
+  if (now - lastT >= 1000) {
+    fpsval.textContent = String(frames);
+    frames = 0; lastT = now;
+  }
+  if (playing && idx >= 0) {
+    pos = Math.min(dur, pos + (now - lastPaint) / 1000);
+    pf.style.width = (pos / dur * 100) + '%';
+    document.getElementById('tcur').textContent = fmt(pos);
+    if (pos >= dur) stepTrack(1);
+  }
+  lastPaint = now;
+  requestAnimationFrame(loop);
+}
+
+/* --- Инициализация --- */
+renderTokens(); renderCurves(); applySpeed();
+renderPage(0); markTabs(0);
+renderCards(); renderLib(false);
+showTrack(0); playing = false;
+requestAnimationFrame(loop);
+document.addEventListener('visibilitychange', function () { lastPaint = performance.now(); });
+</script>
+</body>
+</html>
