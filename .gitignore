@@ -1,0 +1,5 @@
+output/
+bin/
+dist/
+*.log
+!ci/*.log
