@@ -58,6 +58,6 @@ Parsing [Files] section, line 48
 Parsing [Files] section, line 49
 Parsing [Files] section, line 50
 Compiling [Code] section
-Error on line 133 in D:\a\spotify-smooth\spotify-smooth\installer\SpotifySmooth.iss: Column 69:
-Invalid number of parameters.
+Error on line 144 in D:\a\spotify-smooth\spotify-smooth\installer\SpotifySmooth.iss: Column 5:
+Unknown identifier 'ExitCode'
 Compile aborted.
