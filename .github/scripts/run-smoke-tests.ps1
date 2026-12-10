@@ -73,9 +73,11 @@ Write-Host '=== Тест A: тихая установка без Spotify ==='
 $logA = Join-Path $repo 'install-nospotify.log'
 $p = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=' + $logA) -Wait -PassThru
 $codeA = $p.ExitCode
-# Ожидается 5 (SS_NO_SPOTIFY); код 1 тоже считается безопасным отказом.
-Add-Check 'A1' 'Установка без Spotify прерывается (код 5 или 1)' ($codeA -eq 5 -or $codeA -eq 1) "exit=$codeA"
-Add-Check 'A2' 'Код выхода 5 (специальный SS_NO_SPOTIFY)' ($codeA -eq 5) "exit=$codeA"
+# Ожидается код 1: прерывание из InitializeSetup(False) до копирования файлов.
+# По исходникам Inno Setup 6.7.1 (Setup.Start.pas) в этом пути кастомные
+# коды возврата не вызываются — возвращается стандартный код 1.
+Add-Check 'A1' 'Установка без Spotify прерывается (ненулевой код)' ($codeA -ne 0) "exit=$codeA"
+Add-Check 'A2' 'Код выхода 1 (инициализация прервана: Spotify не найден)' ($codeA -eq 1) "exit=$codeA"
 $logA_text = Get-Content $logA -Raw -ErrorAction SilentlyContinue
 Add-Check 'A3' 'Журнал содержит маркер SS_NO_SPOTIFY' ($null -ne ($logA_text | Select-String -Pattern 'SS_NO_SPOTIFY' -Quiet))
 Add-Check 'A4' 'Каталог приложения не создан' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'SpotifySmooth')))

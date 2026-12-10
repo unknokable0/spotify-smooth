@@ -71,7 +71,6 @@ Type: filesandordirs; Name: "{app}"
 [Code]
 var
   SpotifyExe: string;
-  gExitCode: Integer;
 
 { Путь к оригинальному Spotify.exe — определяется до начала установки. }
 function GetSpotifyExe(Param: string): string;
@@ -121,9 +120,12 @@ begin
 
   if not DetectSpotify() then begin
     if WizardSilent() then begin
-      { Беззвучный режим: установка безопасно прекращается с кодом 5. }
+      { Беззвучный режим: установка безопасно прекращается ДО копирования
+        файлов. Возврат False из InitializeSetup даёт стандартный код Inno
+        1 (Setup failed to initialize): по исходникам Inno Setup 6.7.1
+        (Setup.Start.pas/Setup.MainFunc.pas) в этом пути кастомные коды
+        возврата не вызываются. Маркер ниже — для диагностики по /LOG. }
       Log('SS_NO_SPOTIFY: официальный клиент Spotify не найден; установка прервана.');
-      gExitCode := 5;
       Exit;
     end;
     if MsgBox('Официальный клиент Spotify не найден на этом компьютере.' + #13#10 + #13#10 +
@@ -136,12 +138,6 @@ begin
   end;
 
   Result := True;
-end;
-
-procedure DeInitializeSetup();
-begin
-  if gExitCode <> 0 then
-    ExitCode := gExitCode;
 end;
 
 { Применение анимаций — ПОСЛЕ копирования файлов. Скрипт выполняется
