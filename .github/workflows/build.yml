@@ -1,0 +1,188 @@
+# ============================================================
+# Spotify Smooth — CI: сборка установщика на Windows-раннере.
+# Задания:
+#   build        — компиляция SpotifySmooth_Setup.exe (Inno Setup 6),
+#                  проверка PE-заголовка, SHA-256, артефакт;
+#   smoke-tests  — тихая установка/удаление без Spotify (симуляция);
+#   e2e-real     — попытка полного сценария с реальным Spotify и
+#                  Spicetify (best-effort, падение не ломает workflow);
+#   release      — публикация Release с EXE, .SHA256 и CI-отчётом.
+# ============================================================
+name: Build and Test Installer
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Сборка установщика (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Установка Inno Setup 6 (chocolatey)
+        run: choco install innosetup -y --no-progress
+
+      - name: Компиляция SpotifySmooth_Setup.exe
+        run: |
+          $out = & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /O"output" "installer\SpotifySmooth.iss" 2>&1
+          $out | Set-Content iscc-output.log -Encoding utf8
+          Write-Host $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Проверка EXE (PE-заголовок и размер)
+        run: |
+          $exe = 'output/SpotifySmooth_Setup.exe'
+          if (-not (Test-Path $exe)) { throw 'EXE not found' }
+          $path = (Resolve-Path $exe).Path
+          $fs = [System.IO.File]::OpenRead($path)
+          try { $b0 = $fs.ReadByte(); $b1 = $fs.ReadByte() } finally { $fs.Close() }
+          if ($b0 -ne 0x4D -or $b1 -ne 0x5A) { throw 'Not a PE executable (no MZ header)' }
+          $size = (Get-Item $exe).Length
+          Write-Host ("EXE_OK size={0}" -f $size)
+          Add-Content $env:GITHUB_STEP_SUMMARY ("EXE built: {0} bytes; PE header OK" -f $size)
+
+      - name: SHA-256
+        run: |
+          $h = (Get-FileHash 'output/SpotifySmooth_Setup.exe' -Algorithm SHA256).Hash.ToLower()
+          Set-Content 'output/SpotifySmooth_Setup.exe.SHA256' -Value ("{0}  SpotifySmooth_Setup.exe" -f $h) -Encoding ascii
+          Write-Host ("SHA256_OK {0}" -f $h)
+
+      - name: Артефакт installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: |
+            output/SpotifySmooth_Setup.exe
+            output/SpotifySmooth_Setup.exe.SHA256
+
+      - name: Диагностика при ошибке
+        if: failure()
+        run: ./.github/scripts/push-failure-log.ps1 -Name build
+
+  smoke-tests:
+    name: Тесты установки/удаления (симуляция, без Spotify)
+    runs-on: windows-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: output
+
+      - name: Smoke-тесты (тихая установка и удаление)
+        run: ./.github/scripts/run-smoke-tests.ps1
+
+      - name: Артефакт smoke-report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: |
+            CI-TEST-REPORT.md
+            *.log
+
+      - name: Диагностика при ошибке
+        if: failure()
+        run: ./.github/scripts/push-failure-log.ps1 -Name smoke
+
+  e2e-real:
+    name: "E2E — реальный Spotify + Spicetify (best-effort)"
+    runs-on: windows-latest
+    needs: build
+    continue-on-error: true
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: output
+
+      - name: E2E-сценарий
+        run: ./.github/scripts/run-e2e.ps1
+
+      - name: Артефакт e2e-report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            E2E-REPORT.md
+            e2e-*.log
+
+      - name: Диагностика при ошибке
+        if: failure()
+        run: ./.github/scripts/push-failure-log.ps1 -Name e2e
+
+  release:
+    name: Публикация Release
+    runs-on: ubuntu-latest
+    needs: [build, smoke-tests, e2e-real]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: output
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: smoke-report
+          path: smoke
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-report
+          path: e2e
+
+      - name: Публикация релиза (EXE + SHA-256 + отчёт)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VER=$(jq -r .version version.json)
+          SHA=$(awk '{print $1}' output/SpotifySmooth_Setup.exe.SHA256)
+          cat smoke/CI-TEST-REPORT.md > CI-TEST-REPORT.md
+          {
+            echo
+            echo '---'
+            echo '## E2E: реальный Spotify + Spicetify (best-effort)'
+            echo
+            cat e2e/E2E-REPORT.md 2>/dev/null || echo '_Задание E2E не создало отчёт — см. шаги задания в Actions._'
+          } >> CI-TEST-REPORT.md
+          {
+            echo "# Spotify Smooth v$VER"
+            echo
+            echo 'Установщик системы плавных анимаций для **официального клиента Spotify** (через Spicetify).'
+            echo 'Независимый проект; не связан со Spotify AB; не изменяет функциональность и DRM клиента.'
+            echo
+            echo '## Установка'
+            echo '1. Скачайте `SpotifySmooth_Setup.exe` ниже и запустите его.'
+            echo '2. Если Spotify не установлен — мастер предложит открыть официальный сайт загрузки Spotify.'
+            echo '3. Следуйте шагам мастера (интерфейс на русском). Установщик создаст резервные копии и применит анимации.'
+            echo
+            echo '## Удаление'
+            echo 'Параметры Windows → Приложения → Spotify Smooth → Удалить. Оригинальный Spotify будет автоматически восстановлен.'
+            echo
+            echo "## SHA-256 установщика"
+            echo '```'
+            echo "$SHA  SpotifySmooth_Setup.exe"
+            echo '```'
+            echo
+            echo '## Проверки'
+            echo 'Отчёт о реально выполненных проверках CI — файл `CI-TEST-REPORT.md` в активах релиза.'
+          } > NOTES.md
+          gh release create "v$VER" --title "Spotify Smooth v$VER" --notes-file NOTES.md --target "$GITHUB_SHA" || true
+          gh release edit "v$VER" --notes-file NOTES.md || true
+          gh release upload "v$VER" "output/SpotifySmooth_Setup.exe" "output/SpotifySmooth_Setup.exe.SHA256" "CI-TEST-REPORT.md" --clobber
+          echo "Release v$VER updated. SHA-256: $SHA"
