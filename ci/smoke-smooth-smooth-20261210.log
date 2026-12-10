@@ -1,5 +1,5 @@
-﻿2026-12-10 20:57:13 [INFO] Найден Spotify : C:\Users\runneradmin\AppData\Roaming\Spotify\Spotify.exe
-2026-12-10 20:57:13 [ERROR] Spotify ещё ни разу не запускался (нет файла prefs). Запустите Spotify, войдите в аккаунт и повторите установку.
-2026-12-10 20:57:22 [INFO] Spicetify не найден — удалять в каталоге Spicetify нечего; Spotify остаётся оригинальным.
-2026-12-10 20:57:23 [INFO] Удаление Spotify Smooth завершено.
-2026-12-10 20:57:23 [ERROR] Ошибка удаления: Cannot bind argument to parameter 'Path' because it is null.
+﻿2026-12-10 21:17:02 [INFO] Найден Spotify : C:\Users\runneradmin\AppData\Roaming\Spotify\Spotify.exe
+2026-12-10 21:17:02 [ERROR] Spotify ещё ни разу не запускался (нет файла prefs). Запустите Spotify, войдите в аккаунт и повторите установку.
+2026-12-10 21:17:12 [INFO] Spicetify не найден — удалять в каталоге Spicetify нечего; Spotify остаётся оригинальным.
+2026-12-10 21:17:13 [INFO] Удаление Spotify Smooth завершено.
+2026-12-10 21:17:13 [ERROR] Ошибка удаления: Cannot bind argument to parameter 'Path' because it is null.
