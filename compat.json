@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "description": "Таблица совместимости Spotify Smooth. Заполняется по результатам реальных тестов на Windows (см. docs/05_отчёт_о_тестировании.md).",
+  "updatedAt": "2026-12-10",
+  "minSpicetify": "2.40.0",
+  "recommendedSpicetify": "2.46.7",
+  "testedSpicetify": ["2.46.7"],
+  "testedSpotify": [],
+  "knownBadSpotify": [],
+  "policy": {
+    "ifSpicetifyOlderThanMin": "block",
+    "ifSpotifyNotInTested": "warn",
+    "ifSpotifyInKnownBad": "safeDisable",
+    "safeDisableCommand": "spicetify restore",
+    "reapplyCommand": "spicetify apply"
+  },
+  "notes": [
+    "Spicetify периодически отстаёт от свежих версий Spotify: после обновления клиента возможна неработоспособность модификации (подтверждено FAQ Spicetify).",
+    "При несовместимости установщик и repair.ps1 безопасно отключают модификацию (spicetify restore) вместо поломки клиента.",
+    "Пустые списки testedSpotify/knownBadSpotify означают: живые тесты на Windows ещё не выполнялись; установка в таком режиме сопровождается предупреждением."
+  ]
+}
