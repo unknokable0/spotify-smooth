@@ -109,6 +109,7 @@ end;
 function InitializeSetup(): Boolean;
 var
   psExe: string;
+  ErrorCode: Integer;
 begin
   Result := False;
 
@@ -130,7 +131,7 @@ begin
               'Открыть официальный сайт загрузки Spotify сейчас?' + #13#10 +
               '(После установки Spotify запустите его один раз и затем снова запустите этот установщик.)',
               mbConfirmation, MB_YESNO) = IDYES then
-      ShellExec('open', 'https://www.spotify.com/download/windows/');
+      ShellExec('open', 'https://www.spotify.com/download/windows/', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
     Exit;
   end;
 
@@ -150,13 +151,15 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ps, app, statePath: string;
+  rc: Integer;
 begin
   if CurStep = ssPostInstall then begin
     app := ExpandConstant('{app}');
     ps := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
     Exec(ps,
       '-NoProfile -ExecutionPolicy Bypass -File "' + app + '\scripts\install.ps1" -SmoothSource "' + app + '"',
-      '', SW_HIDE, ewWaitUntilTerminated);
+      '', SW_HIDE, ewWaitUntilTerminated, rc);
+    Log('SS_INSTALL_PS_EXIT=' + IntToStr(rc));
     statePath := ExpandConstant('{userappdata}') + '\SpotifySmooth\state.json';
     if FileExists(statePath) then
       Log('SS_APPLY_OK')
@@ -176,13 +179,14 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ps, script: string;
+  rc: Integer;
 begin
   if CurUninstallStep = usUninstall then begin
     script := ExpandConstant('{app}\scripts\uninstall.ps1');
     if FileExists(script) then begin
       ps := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
       Exec(ps, '-NoProfile -ExecutionPolicy Bypass -File "' + script + '" -Silent',
-        '', SW_HIDE, ewWaitUntilTerminated);
+        '', SW_HIDE, ewWaitUntilTerminated, rc);
     end;
   end;
 end;
