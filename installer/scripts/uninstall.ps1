@@ -124,7 +124,7 @@ function Main {
     Write-Host ''
     Write-Host '==========================================================' -ForegroundColor Green
     Write-Host ' Spotify Smooth полностью удалён.' -ForegroundColor Green
-    Write-Host ' Spotify восстановлен до оригинального состояния.' -ForegroundColor Green
+    Write-Host ' Spotify восстановлен до оригинального состояния.'
     Write-Host ' Пользовательские данные Spotify (библиотека, плейлисты,' -ForegroundColor Green
     Write-Host ' учётная запись) не затрагивались.' -ForegroundColor Green
     Write-Host '==========================================================' -ForegroundColor Green
