@@ -1,0 +1,392 @@
+/* ============================================================
+   Spotify Smooth 0.1.0 — user.css (CSS-слой единой системы анимаций)
+
+   ПРИНЦИПЫ (ТЗ разделы 2–4):
+
+   1. Ничего не перекрашиваем и не перемещаем: анимируем ТОЛЬКО
+      transform и opacity (где уместно — background-color у
+      интерактивных элементов). Никаких layout-свойств
+      (width/height/top/left/margin) в переходах.
+   2. Все длительности — ТОЛЬКО через токены --ss-dur-*,
+      все кривые — ТОЛЬКО через --ss-ease-*. Случайные значения
+      запрещены: система одна на весь интерфейс.
+   3. Все наши правила включаются классом html.ss-on, который
+      ставит расширение Extensions/spotifySmooth.js. Если
+      расширение не загрузилось или выключено — CSS бездействует,
+      Spotify остаётся полностью оригинальным (безопасная
+      деградация).
+   4. Селекторы опираются на стабильные классы xpui (.main-*,
+      .x-*) и data-testid. Если Spotify изменит селектор,
+      соответствующий блок просто перестанет действовать —
+      интерфейс не сломается.
+   5. Не используем animation/transition: all, не ставим
+      will-change постоянно, не создаём бесконечных циклов
+      анимации: ноль постоянной нагрузки, когда ничего не
+      происходит (ТЗ раздел 4).
+
+   Сопоставление разделов ТЗ:
+     Раздел 0 — токены системы (ТЗ раздел 3)
+     Раздел 1 — навигация и переходы страниц (ТЗ 2.1)
+     Раздел 2 — карточки и обложки (ТЗ 2.2)
+     Раздел 3 — нижний плеер (ТЗ 2.3)
+     Раздел 4 — поиск (ТЗ 2.4)
+     Раздел 5 — меню, подсказки, диалоги (ТЗ 2.5)
+     Раздел 6 — библиотека (ТЗ 2.6)
+     Раздел 7 — Now Playing (ТЗ 2.7)
+     Раздел 8 — кнопки и интерактив (ТЗ 2.5)
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 0. Токены единой системы анимаций
+   ------------------------------------------------------------ */
+
+:root {
+  /* Множитель длительностей (управляется расширением:
+     0.75 / 1 / 1.25; при Reduced Motion приближается к 0) */
+  --ss-speed: 1;
+
+  /* Длительности. «Семейство» одно на весь интерфейс:
+     мгновенные отклики, быстрые состояния, базовые переходы,
+     медленные крупные изменения, переход страниц. */
+  --ss-dur-instant: calc(80ms  * var(--ss-speed));
+  --ss-dur-fast:    calc(150ms * var(--ss-speed));
+  --ss-dur-base:    calc(240ms * var(--ss-speed));
+  --ss-dur-slow:    calc(380ms * var(--ss-speed));
+  --ss-dur-page:    calc(300ms * var(--ss-speed));
+
+  /* Кривые. Стандартная — для смены состояний; enter — для
+     появлений (мягкое докатывание); exit — для исчезновений;
+     spring — лёгкая упругость только для нажатия кнопок. */
+  --ss-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ss-ease-enter:    cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ss-ease-exit:     cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ss-ease-spring:   cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+/* Reduced Motion (ТЗ раздел 4): и по системной настройке Windows,
+   и по переключателю расширения (класс ss-rm). Длительности
+   становятся практически нулевыми — состояния остаются
+   корректными, движения исчезают. */
+html.ss-rm {
+  --ss-speed: 0.001;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ss-speed: 0.001;
+  }
+}
+
+/* ------------------------------------------------------------
+   Ключевые кадры системы (единые для всех элементов)
+   ------------------------------------------------------------ */
+
+@keyframes ss-fade-up {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ss-pop-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ss-tooltip-in {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes ss-modal-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ss-page-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Мягкая смена информации о треке (нижний плеер): новый контент
+   деликатно «доезжает» снизу вместо резкой подмены. */
+@keyframes ss-track-enter {
+  from { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.985); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Короткий импульс нажатия для кнопок (play/pause и т.п.). */
+@keyframes ss-pulse {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 1. Навигация и переходы страниц (ТЗ 2.1)
+   Класс ss-page-enter на html ставит расширение при смене
+   маршрута (Spicetify.Platform.History) и снимает через 800 мс:
+   анимация входа выполняется один раз на страницу, без
+   постоянной нагрузки.
+   ------------------------------------------------------------ */
+
+html.ss-on.ss-page-enter .main-view-container__scroll-node-child {
+  animation: ss-page-in var(--ss-dur-page) var(--ss-ease-enter) both;
+}
+
+/* Поэтапное появление карточек/полок при входе на страницу.
+   Задержка задаётся расширением через --ss-i (индекс,
+   ограничен сверху — никакого «каскада» на длинных списках). */
+html.ss-on.ss-page-enter .main-card-card,
+html.ss-on.ss-page-enter .x-categoryCard-CategoryCard,
+html.ss-on.ss-page-enter .main-shelf-shelf,
+html.ss-on.ss-page-enter .main-nowPlayingView-section {
+  animation: ss-fade-up var(--ss-dur-slow) var(--ss-ease-enter) both;
+  animation-delay: calc(var(--ss-i, 0) * 35ms * var(--ss-speed));
+}
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 2. Карточки и обложки (ТЗ 2.2)
+   Не навязываем свои состояния — добавляем плавность к тем
+   сменам состояний, которые уже есть в Spotify.
+   ------------------------------------------------------------ */
+
+/* Лёгкий подъём карточки при наведении (без изменения layout:
+   transform не вызывает reflow). */
+html.ss-on .main-card-card {
+  transition: transform var(--ss-dur-base) var(--ss-ease-standard);
+}
+html.ss-on .main-card-card:hover {
+  transform: translateY(-2px);
+}
+
+/* Мягкий зум обложки внутри карточки (пары селекторов покрывают
+   разные поколения xpui; лишний просто не сработает). */
+html.ss-on .main-card-card .main-image-image,
+html.ss-on .main-card-card .main-cardImage-image {
+  transition: transform var(--ss-dur-slow) var(--ss-ease-standard);
+}
+html.ss-on .main-card-card:hover .main-image-image,
+html.ss-on .main-card-card:hover .main-cardImage-image {
+  transform: scale(1.03);
+}
+
+/* Кнопка воспроизведения на карточке: плавное появление/
+   скрытие существующих состояний и мягкое нажатие. */
+html.ss-on .main-card-PlayButton,
+html.ss-on .main-cardImage-playButton,
+html.ss-on .main-cardImage-playPauseButton {
+  transition:
+    opacity var(--ss-dur-fast) var(--ss-ease-standard),
+    transform var(--ss-dur-fast) var(--ss-ease-spring),
+    background-color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+html.ss-on .main-card-PlayButton:active,
+html.ss-on .main-cardImage-playButton:active,
+html.ss-on .main-cardImage-playPauseButton:active {
+  transform: scale(0.9);
+}
+
+/* Обложки плейлистов/альбомов в шапках страниц: мягкое
+   изменение тени при наведении не делаем — не трогаем
+   идентичность. Ничего лишнего. */
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 3. Нижний плеер (ТЗ 2.3)
+   ------------------------------------------------------------ */
+
+/* Смена трека: расширение вешает ss-track-enter на блок
+   информации и блок обложки при событии songchange. */
+html.ss-on .ss-track-enter {
+  animation: ss-track-enter var(--ss-dur-base) var(--ss-ease-enter) both;
+}
+
+/* Кнопка Play/Pause: плавная смена состояний и упругий импульс
+   при переключении (класс ss-pulse добавляет расширение). */
+html.ss-on .main-playPauseButton-button {
+  transition:
+    background-color var(--ss-dur-fast) var(--ss-ease-standard),
+    color var(--ss-dur-fast) var(--ss-ease-standard),
+    transform var(--ss-dur-fast) var(--ss-ease-spring);
+}
+html.ss-on .main-playPauseButton-button svg {
+  transition: transform var(--ss-dur-fast) var(--ss-ease-spring);
+}
+html.ss-on .main-playPauseButton-button.ss-pulse {
+  animation: ss-pulse var(--ss-dur-fast) var(--ss-ease-spring);
+}
+html.ss-on .main-playPauseButton-button:active {
+  transform: scale(0.92);
+}
+
+/* Кнопки Next / Previous и транспорта: плавная смена цвета
+   состояний (активный/неактивный) без движения. */
+html.ss-on .main-skipForwardButton-button,
+html.ss-on .main-skipBackButton-button {
+  transition:
+    color var(--ss-dur-fast) var(--ss-ease-standard),
+    opacity var(--ss-dur-fast) var(--ss-ease-standard),
+    transform var(--ss-dur-fast) var(--ss-ease-spring);
+}
+html.ss-on .main-skipForwardButton-button:active,
+html.ss-on .main-skipBackButton-button:active {
+  transform: scale(0.92);
+}
+
+/* Кнопка «в избранное»: мягкое нажатие и смена цвета. */
+html.ss-on .main-addButton-button {
+  transition:
+    color var(--ss-dur-fast) var(--ss-ease-standard),
+    transform var(--ss-dur-fast) var(--ss-ease-spring);
+}
+html.ss-on .main-addButton-button:active {
+  transform: scale(0.88);
+}
+
+/* Shuffle / Repeat: плавная смена активного состояния. */
+html.ss-on .main-shuffleButton-button,
+html.ss-on .main-repeatButton-button {
+  transition:
+    color var(--ss-dur-fast) var(--ss-ease-standard),
+    background-color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+
+/* Кнопка устройства Spotify Connect: плавная смена состояний. */
+html.ss-on .main-connectBar-devicePickerButton,
+html.ss-on .connect-device-list-button {
+  transition: background-color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+
+/* Прогресс и громкость сознательно НЕ анимируем сами:
+   Spotify обновляет их непрерывно, и дополнительные переходы
+   дали бы постоянную нагрузку (ТЗ раздел 4). Мы не мешаем
+   штатному поведению. */
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 4. Поиск (ТЗ 2.4)
+   ------------------------------------------------------------ */
+
+/* Карточки категорий (цветные плитки на странице поиска):
+   тот же подъём, что у обычных карточек — согласованность. */
+html.ss-on .x-categoryCard-CategoryCard {
+  transition: transform var(--ss-dur-base) var(--ss-ease-standard);
+}
+html.ss-on .x-categoryCard-CategoryCard:hover {
+  transform: translateY(-2px);
+}
+html.ss-on .x-categoryCard-CategoryCard .x-categoryCard-image {
+  transition: transform var(--ss-dur-slow) var(--ss-ease-standard);
+}
+
+/* Появление результатов — через поэтапный вход (раздел 1):
+   .main-shelf-shelf и .main-card-card уже охвачены. */
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 5. Контекстные меню, подсказки, диалоги (ТЗ 2.5)
+   ------------------------------------------------------------ */
+
+/* Контекстное меню: мягкое появление при монтировании.
+   Точка трансформации — по стороне, с которой меню открыто
+   (Spotify использует popper с data-popper-placement). */
+html.ss-on .main-contextMenu-menu {
+  animation: ss-pop-in var(--ss-dur-fast) var(--ss-ease-enter) both;
+  transform-origin: center;
+}
+html.ss-on .main-contextMenu-menu[data-popper-placement^="top"]    { transform-origin: bottom; }
+html.ss-on .main-contextMenu-menu[data-popper-placement^="bottom"] { transform-origin: top; }
+html.ss-on .main-contextMenu-menu[data-popper-placement^="left"]   { transform-origin: right; }
+html.ss-on .main-contextMenu-menu[data-popper-placement^="right"]  { transform-origin: left; }
+
+/* Пункты меню: мгновенно-плавная смена фона при наведении. */
+html.ss-on .main-contextMenu-menuItemButton,
+html.ss-on .main-contextMenu-menuItem {
+  transition: background-color var(--ss-dur-instant) var(--ss-ease-standard);
+}
+
+/* Выпадающие списки (dropdown). */
+html.ss-on .main-dropDown-dropDown {
+  transition:
+    background-color var(--ss-dur-fast) var(--ss-ease-standard),
+    border-color var(--ss-dur-fast) var(--ss-ease-standard),
+    color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+
+/* Всплывающие подсказки (в клиенте используется tippy.js). */
+html.ss-on .tippy-box {
+  animation: ss-tooltip-in var(--ss-dur-fast) var(--ss-ease-enter) both;
+}
+
+/* Диалоговые окна (единый атрибут роли — покрывает все модальные
+   окна клиента: детали трека, добавление в плейлист и т.д.). */
+html.ss-on [role="dialog"],
+html.ss-on .GenericModal {
+  animation: ss-modal-in var(--ss-dur-base) var(--ss-ease-enter) both;
+}
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 6. Библиотека (ТЗ 2.6)
+   ------------------------------------------------------------ */
+
+/* Строки библиотеки: мягкая смена фона при наведении/выборе. */
+html.ss-on .main-yourLibraryX-listItem,
+html.ss-on .main-yourLibraryX-libraryRootlist .main-yourLibraryX-listItem {
+  transition: background-color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+
+/* Строки списков треков (плейлисты, альбомы, поиск). */
+html.ss-on .main-trackList-trackListRow {
+  transition: background-color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+
+/* Появление новых элементов библиотеки — через поэтапный вход
+   при смене страницы (раздел 1). */
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 7. Now Playing (ТЗ 2.7)
+   ------------------------------------------------------------ */
+
+/* Секции правой панели Now Playing входят каскадом при
+   открытии/смене страницы (см. раздел 1: ss-page-enter). */
+
+/* Смена обложки/информации в самой панели — расширение вешает
+   ss-track-enter на соответствующие блоки вместе с нижним
+   плеером. */
+html.ss-on .main-nowPlayingView-coverArt .ss-track-enter,
+html.ss-on .main-nowPlayingView-trackInfoContainer.ss-track-enter {
+  animation: ss-track-enter var(--ss-dur-slow) var(--ss-ease-enter) both;
+}
+
+/* ------------------------------------------------------------
+   РАЗДЕЛ 8. Кнопки и интерактив (ТЗ 2.5)
+   ------------------------------------------------------------ */
+
+/* Кнопки верхней панели: плавные смены состояний. */
+html.ss-on .main-topBar-topbarContent button,
+html.ss-on .main-topBar-button {
+  transition:
+    background-color var(--ss-dur-fast) var(--ss-ease-standard),
+    color var(--ss-dur-fast) var(--ss-ease-standard),
+    opacity var(--ss-dur-fast) var(--ss-ease-standard);
+}
+
+/* Кнопки навигации назад/вперёд: мягкое нажатие. */
+html.ss-on .main-topBar-backForwardButtons button {
+  transition: opacity var(--ss-dur-fast) var(--ss-ease-standard);
+}
+html.ss-on .main-topBar-backForwardButtons button:active {
+  transform: scale(0.94);
+}
+
+/* Чипы фильтров в библиотеке/поиске. */
+html.ss-on .main-userWidget-box,
+html.ss-on .main-navBar-navBarItem,
+html.ss-on .main-yourLibraryX-navItems button {
+  transition:
+    background-color var(--ss-dur-fast) var(--ss-ease-standard),
+    color var(--ss-dur-fast) var(--ss-ease-standard);
+}
+
+/* ------------------------------------------------------------
+   Конец файла. SpotifySmooth 0.1.0
+   Примечание: при выходе новых версий Spotify достаточно
+   актуализировать селекторы затронутых блоков — токены,
+   кадры и принципы системы не меняются.
+   ------------------------------------------------------------ */
