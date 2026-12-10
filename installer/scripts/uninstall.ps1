@@ -33,6 +33,9 @@ function Main {
     Write-Host ' Spotify Smooth — удаление и восстановление Spotify'
     Write-Host '=========================================================='
 
+    $smoothDataDir   = Get-SmoothDataDir
+    $smoothBackupDir = Get-SmoothBackupDir
+
     $state = Get-SmoothState
     $spice = Find-Spicetify
     if (-not $spice -and $state -and $state.spicetifyPath -and (Test-Path $state.spicetifyPath)) {
@@ -45,7 +48,7 @@ function Main {
 
         # 1. Восстановить исходную конфигурацию Spicetify (до нас),
         #    если наша резервная копия существует.
-        $backups = @(Get-ChildItem -Path $script:SmoothBackupDir -Filter 'config-xpui-*.ini' -ErrorAction SilentlyContinue |
+        $backups = @(Get-ChildItem -Path $smoothBackupDir -Filter 'config-xpui-*.ini' -ErrorAction SilentlyContinue |
             Sort-Object Name)
         if ($backups.Count -gt 0 -and (Test-Path $configPath)) {
             Copy-Item -Path $backups[0].FullName -Destination $configPath -Force
@@ -102,21 +105,21 @@ function Main {
 
     # 6. Данные Spotify Smooth (состояние, журналы, копии конфига).
     #    Удаляются последними, чтобы журналирование выше не пересоздало каталог.
-    if (Test-Path $script:SmoothDataDir) {
+    if (Test-Path $smoothDataDir) {
         if ($KeepLogs) {
-            Get-ChildItem $script:SmoothDataDir -Exclude 'logs' |
+            Get-ChildItem $smoothDataDir -Exclude 'logs' |
                 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
         } else {
             # До 5 попыток: антивирус/индексатор Windows могут кратко
             # удерживать только что записанные журналы.
-            for ($i = 0; $i -lt 5 -and (Test-Path $script:SmoothDataDir); $i++) {
-                Remove-Item -Path $script:SmoothDataDir -Recurse -Force -ErrorAction SilentlyContinue
-                if (Test-Path $script:SmoothDataDir) { Start-Sleep -Milliseconds 400 }
+            for ($i = 0; $i -lt 5 -and (Test-Path $smoothDataDir); $i++) {
+                Remove-Item -Path $smoothDataDir -Recurse -Force -ErrorAction SilentlyContinue
+                if (Test-Path $smoothDataDir) { Start-Sleep -Milliseconds 400 }
             }
         }
     }
-    if (Test-Path $script:SmoothDataDir) {
-        $left = @(Get-ChildItem $script:SmoothDataDir -Recurse -Force -ErrorAction SilentlyContinue |
+    if (Test-Path $smoothDataDir) {
+        $left = @(Get-ChildItem $smoothDataDir -Recurse -Force -ErrorAction SilentlyContinue |
             Select-Object -ExpandProperty FullName)
         Write-SmoothLog ('Каталог данных не удалён полностью после повторных попыток; остались: ' + ($left -join '; ')) 'WARN'
     }

@@ -56,7 +56,7 @@ function Main {
     # --- Определяем адрес репозитория ---------------------------
     if (-not $RepoUrl) {
         $candidates = @(
-            (Join-Path $script:SmoothDataDir 'version.json'),
+            (Join-Path (Get-SmoothDataDir) 'version.json'),
             (Join-Path $PSScriptRoot '..\..\version.json'),
             (Join-Path $PSScriptRoot '..\version.json')
         )
@@ -139,7 +139,7 @@ function Main {
         # --- Резервная копия текущих файлов ----------------------
         $spice = Find-Spicetify
         if (-not $spice -and $state) { $spice = $state.spicetifyPath }
-        $backupDir = Join-Path $script:SmoothBackupDir ('smooth-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        $backupDir = Join-Path (Get-SmoothBackupDir) ('smooth-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
         if ($spice -and (Test-Path $spice)) {
             $spiceHome = Get-SpicetifyHome -SpicetifyPath $spice
             New-Item -ItemType Directory -Path $backupDir -Force | Out-Null

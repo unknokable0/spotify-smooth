@@ -37,6 +37,15 @@ function Write-SmoothLog {
 }
 
 # ------------------------------------------------------------
+# Доступ к путям Spotify Smooth. Переменные $script: модуля
+# НЕ видны вызывающим скриптам (uninstall.ps1, update.ps1),
+# поэтому наружу отдаём их через эти функции.
+# ------------------------------------------------------------
+function Get-SmoothDataDir   { return $script:SmoothDataDir }
+function Get-SmoothLogDir    { return $script:SmoothLogDir }
+function Get-SmoothBackupDir { return $script:SmoothBackupDir }
+
+# ------------------------------------------------------------
 # Поиск и установка Spicetify
 # ------------------------------------------------------------
 function Find-Spicetify {
@@ -365,4 +374,4 @@ Export-ModuleMember -Function `
     Write-SmoothLog, Find-Spicetify, Install-Spicetify, Get-SpicetifyHome, Get-SpicetifyVersion, `
     Get-SpotifyInfo, Test-SmoothCompatibility, Get-IniValue, Set-IniValue, Add-IniListValue, `
     Remove-IniListValue, Backup-SmoothConfig, Copy-SmoothFiles, Get-SmoothState, Set-SmoothState, `
-    Invoke-Spicetify, Get-SmoothSourceRoot
+    Invoke-Spicetify, Get-SmoothSourceRoot, Get-SmoothDataDir, Get-SmoothLogDir, Get-SmoothBackupDir
