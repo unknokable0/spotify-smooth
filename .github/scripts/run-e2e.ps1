@@ -49,6 +49,21 @@ function Check {
     Log ("[$mark] $Id $Name $Detail")
 }
 
+# Resolve-SetupLog: если фиксированный /LOG-файл не был создан, берём
+# штатный журнал Inno из %TEMP% (SetupLogging=yes / UninstallLogging=yes).
+function Resolve-SetupLog {
+    param([string]$FixedLog, [datetime]$Since, [string]$Prefix)
+    if (Test-Path $FixedLog) { return }
+    $cand = Get-ChildItem -Path (Join-Path $env:TEMP ($Prefix + ' Log*.txt')) -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -ge $Since } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    if ($cand) {
+        Copy-Item -Path $cand.FullName -Destination $FixedLog -Force
+        Log ("LOG_FALLBACK: " + $cand.FullName + " -> " + $FixedLog)
+    }
+}
+
 # ---------- 1. Официальный Spotify ----------
 try {
     Log 'Шаг 1: загрузка официального SpotifySetup.exe...'
@@ -116,7 +131,9 @@ try {
 try {
     Log 'Шаг 5: тихая установка SpotifySmooth_Setup.exe...'
     $log = Join-Path $repo 'e2e-installer.log'
+    $t5 = Get-Date
     $p = Start-Process $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=' + $log) -Wait -PassThru
+    Resolve-SetupLog -FixedLog $log -Since $t5 -Prefix 'Setup'
     Check 'E5' 'Установщик завершился с кодом 0' ($p.ExitCode -eq 0) "exit=$($p.ExitCode)"
     $statePath = Join-Path $env:APPDATA 'SpotifySmooth\state.json'
     Check 'E5.state' 'state.json создан (применение зафиксировано)' (Test-Path $statePath)
@@ -134,7 +151,9 @@ try {
     Log 'Шаг 6: тихое удаление с восстановлением Spotify...'
     $unins = Join-Path $env:LOCALAPPDATA 'SpotifySmooth\unins000.exe'
     $log = Join-Path $repo 'e2e-uninstall.log'
+    $t6 = Get-Date
     $p = Start-Process $unins -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=' + $log) -Wait -PassThru
+    Resolve-SetupLog -FixedLog $log -Since $t6 -Prefix 'Uninstall'
     Check 'E6' 'Удаление завершилось с кодом 0' ($p.ExitCode -eq 0) "exit=$($p.ExitCode)"
     Start-Sleep 3
     Check 'E6.app' 'Каталог приложения удалён' (-not (Test-Path (Join-Path $env:LOCALAPPDATA 'SpotifySmooth')))

@@ -22,6 +22,23 @@ try {
         if (Test-Path $f) { Copy-Item $f ("ci\" + $Name + "-" + $f) -Force }
     }
 
+    # Журналы PowerShell-скриптов Spotify Smooth (трассировка install.ps1
+    # и uninstall.ps1 — живёт в %APPDATA%\SpotifySmooth\logs)
+    $smoothLogs = Join-Path $env:APPDATA 'SpotifySmooth\logs'
+    if (Test-Path $smoothLogs) {
+        Get-ChildItem $smoothLogs -Filter 'smooth-*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName ("ci\" + $Name + "-smooth-" + $_.Name) -Force
+        }
+    }
+
+    # Штатные журналы Inno Setup из %TEMP% (SetupLogging/UninstallLogging)
+    foreach ($pat in @('Setup Log*.txt', 'Uninstall Log*.txt')) {
+        Get-ChildItem -Path (Join-Path $env:TEMP $pat) -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 3 | ForEach-Object {
+                Copy-Item $_.FullName ("ci\" + $Name + "-" + ($_.Name -replace '[\s#]', '_')) -Force
+            }
+    }
+
     git add ci 2>$null
     git diff --cached --quiet
     if ($LASTEXITCODE -eq 0) { Write-Host 'Нет изменений для коммита.'; exit 0 }

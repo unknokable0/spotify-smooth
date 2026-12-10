@@ -35,6 +35,13 @@ WizardStyle=modern
 UninstallDisplayName={#SmoothAppName} (модификация анимаций Spotify)
 UninstallDisplayIcon={code:GetSpotifyExe}
 ChangesEnvironment=no
+; Журналирование Setup/Uninstall всегда включено: штатный журнал Inno
+; попадает в %TEMP% (файлы "Setup Log*.txt" / "Uninstall Log*.txt");
+; параметр /LOG при запуске задаёт фиксированный путь вместо TEMP.
+; Нужно для диагностики установки/удаления (см. docs/03, раздел
+; «Проблемы» и CI smoke-тесты).
+SetupLogging=yes
+UninstallLogging=yes
 
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
@@ -183,6 +190,7 @@ begin
       ps := ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe');
       Exec(ps, '-NoProfile -ExecutionPolicy Bypass -File "' + script + '" -Silent',
         '', SW_HIDE, ewWaitUntilTerminated, rc);
+      Log('SS_UNINSTALL_PS_EXIT=' + IntToStr(rc));
     end;
   end;
 end;

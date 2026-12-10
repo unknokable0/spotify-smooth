@@ -55,6 +55,23 @@ function Add-LogExcerpt {
     Add-Content -Path $reportPath -Value '```' -Encoding utf8
 }
 
+# Resolve-SetupLog: если фиксированный /LOG-файл не был создан (наблюдено
+# на windows-latest при запуске через Start-Process), берём штатный
+# журнал Inno из %TEMP% (SetupLogging=yes / UninstallLogging=yes) —
+# новейший файл, изменённый после момента запуска ($Since).
+function Resolve-SetupLog {
+    param([string]$FixedLog, [datetime]$Since, [string]$Prefix)
+    if (Test-Path $FixedLog) { return }
+    $cand = Get-ChildItem -Path (Join-Path $env:TEMP ($Prefix + ' Log*.txt')) -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTime -ge $Since } |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1
+    if ($cand) {
+        Copy-Item -Path $cand.FullName -Destination $FixedLog -Force
+        Write-Host ("LOG_FALLBACK: {0} -> {1}" -f $cand.FullName, $FixedLog)
+    }
+}
+
 # ---------- Чистая среда ----------
 foreach ($p in @(
     (Join-Path $env:APPDATA 'Spotify'),
@@ -71,8 +88,10 @@ foreach ($p in @(
 # ============================================================
 Write-Host '=== Тест A: тихая установка без Spotify ==='
 $logA = Join-Path $repo 'install-nospotify.log'
+$tA = Get-Date
 $p = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=' + $logA) -Wait -PassThru
 $codeA = $p.ExitCode
+Resolve-SetupLog -FixedLog $logA -Since $tA -Prefix 'Setup'
 # Ожидается код 1: прерывание из InitializeSetup(False) до копирования файлов.
 # По исходникам Inno Setup 6.7.1 (Setup.Start.pas) в этом пути кастомные
 # коды возврата не вызываются — возвращается стандартный код 1.
@@ -94,7 +113,9 @@ $dummy = Join-Path $spotifyDir 'Spotify.exe'
 Set-Content -Path $dummy -Value 'dummy Spotify stub for CI (not a real client)' -Encoding ascii
 
 $logB = Join-Path $repo 'install-dummy.log'
+$tB = Get-Date
 $p = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=' + $logB) -Wait -PassThru
+Resolve-SetupLog -FixedLog $logB -Since $tB -Prefix 'Setup'
 Add-Check 'B1' 'Установка завершается с кодом 0' ($p.ExitCode -eq 0) "exit=$($p.ExitCode)"
 
 $appDir = Join-Path $env:LOCALAPPDATA 'SpotifySmooth'
@@ -122,7 +143,9 @@ Add-Check 'B.spicetify' 'Каталог Spicetify не создавался' (-n
 Write-Host '=== Тест C: тихое удаление ==='
 $unins = Join-Path $appDir 'unins000.exe'
 $logC = Join-Path $repo 'uninstall.log'
+$tC = Get-Date
 $p = Start-Process -FilePath $unins -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=' + $logC) -Wait -PassThru
+Resolve-SetupLog -FixedLog $logC -Since $tC -Prefix 'Uninstall'
 Add-Check 'C1' 'Удаление завершается с кодом 0' ($p.ExitCode -eq 0) "exit=$($p.ExitCode)"
 Add-Check 'C2' 'Каталог приложения удалён' (-not (Test-Path $appDir))
 Add-Check 'C3' 'Данные SpotifySmooth удалены' (-not (Test-Path (Join-Path $env:APPDATA 'SpotifySmooth')))

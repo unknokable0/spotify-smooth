@@ -107,14 +107,24 @@ function Main {
             Get-ChildItem $script:SmoothDataDir -Exclude 'logs' |
                 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
         } else {
-            Remove-Item -Path $script:SmoothDataDir -Recurse -Force -ErrorAction SilentlyContinue
+            # До 5 попыток: антивирус/индексатор Windows могут кратко
+            # удерживать только что записанные журналы.
+            for ($i = 0; $i -lt 5 -and (Test-Path $script:SmoothDataDir); $i++) {
+                Remove-Item -Path $script:SmoothDataDir -Recurse -Force -ErrorAction SilentlyContinue
+                if (Test-Path $script:SmoothDataDir) { Start-Sleep -Milliseconds 400 }
+            }
         }
+    }
+    if (Test-Path $script:SmoothDataDir) {
+        $left = @(Get-ChildItem $script:SmoothDataDir -Recurse -Force -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty FullName)
+        Write-SmoothLog ('Каталог данных не удалён полностью после повторных попыток; остались: ' + ($left -join '; ')) 'WARN'
     }
 
     Write-Host ''
     Write-Host '==========================================================' -ForegroundColor Green
     Write-Host ' Spotify Smooth полностью удалён.' -ForegroundColor Green
-    Write-Host ' Spotify восстановлен до оригинального состояния.'
+    Write-Host ' Spotify восстановлен до оригинального состояния.' -ForegroundColor Green
     Write-Host ' Пользовательские данные Spotify (библиотека, плейлисты,' -ForegroundColor Green
     Write-Host ' учётная запись) не затрагивались.' -ForegroundColor Green
     Write-Host '==========================================================' -ForegroundColor Green
